@@ -94,16 +94,34 @@ export class Unit {
 export class World {
   constructor(scene, terrain, protos) {
     this.scene = scene; this.terrain = terrain; this.protos = protos; this.units = []; this.markers = [];
+    this.fighter = 'blender'; // 'blender' | 'painted' (nur Widerstandskämpfer)
     this.ringMats = {};
   }
   spawn(kind, factionId, x, z, heading) {
     const def = Object.assign({ kind }, UNIT_DEFS[kind]);
-    const obj = this.protos[def.proto].object.clone(true);
+    let obj;
+    if (kind === 'kaempfer' && this.protos.kaempferPainted) {
+      obj = new THREE.Group(); // Hülle, damit das Modell live getauscht werden kann
+      obj.add(this.fighterProto().clone(true));
+    } else obj = this.protos[def.proto].object.clone(true);
     this.scene.add(obj);
     const u = new Unit(def, FACTIONS[factionId], obj, x, z, heading);
     u.ring = this.makeRing(u);
     this.units.push(u); u.sync(0, this.terrain);
     return u;
+  }
+  fighterProto() { return this.fighter === 'painted' && this.protos.kaempferPainted ? this.protos.kaempferPainted.object : this.protos.kaempfer.object; }
+  // Tauscht das Modell aller Widerstandskämpfer; Position, Blickrichtung, Auswahl und Ring bleiben erhalten.
+  setFighter(mode) {
+    if (mode === 'painted' && !this.protos.kaempferPainted) mode = 'blender';
+    this.fighter = mode === 'painted' ? 'painted' : 'blender';
+    for (const u of this.units) {
+      if (u.kind !== 'kaempfer' || !this.protos.kaempferPainted) continue;
+      while (u.object.children.length) u.object.remove(u.object.children[0]);
+      u.object.add(this.fighterProto().clone(true));
+      u.refs = collectRefs(u.object);
+    }
+    return this.fighter;
   }
   ringMat(color) {
     if (!this.ringMats[color]) this.ringMats[color] = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false });

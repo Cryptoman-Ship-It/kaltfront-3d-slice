@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { partGeometry } from './geom.js';
-import { toonFrom, outlineMaterial } from './look.js';
+import { toonFrom, outlineMaterial, gradientMap } from './look.js';
 import { FACTIONS } from './config.js';
 import { buildMachineVehicle, buildMachineBuilding } from './placeholders.js';
 
@@ -15,7 +15,8 @@ const HIDE = new Set(['helmDome34']);
 
 export const MODEL_FILES = {
   kaempfer: 'men_kaempfer.glb', kpzHull: 'men_kpz_hull.glb', kpzTurret: 'men_kpz_turret.glb',
-  kaserne: 'men_kaserne.glb', jaeger: 'mas_jaeger.glb'
+  kaserne: 'men_kaserne.glb', jaeger: 'mas_jaeger.glb',
+  kaempferPainted: 'kaempfer_painted.glb' // alternatives Kämpfer-Modell (Vertex-Farben), umschaltbar
 };
 
 export async function loadModels(base, decalUrl) {
@@ -31,9 +32,47 @@ export async function loadModels(base, decalUrl) {
     jaeger: ground(prepare(raw.jaeger, mas, decalTex), false),
     masVehicle: ground(prepare(buildMachineVehicle(), mas), false),
     masBuilding: ground(prepare(buildMachineBuilding(), mas), true),
+    kaempferPainted: null,
     kpz: composeTank(prepare(raw.kpzHull, men, decalTex), prepare(raw.kpzTurret, men, decalTex))
   };
+  if (raw.kaempferPainted) protos.kaempferPainted = preparePainted(raw.kaempferPainted, protos.kaempfer.size.y);
   return protos;
+}
+
+// Bemalter Kämpfer (TripoSR, Vertex-Farben COLOR_0, linear): ein statisches Mesh ohne Rig.
+// Wird auf die Höhe des Blender-Kämpfers skaliert und um 180° gedreht, weil er nach +Z schaut,
+// der Blender-Kämpfer (Gewehrlauf) aber nach -Z. Ein Knoten 'yaw' trägt das Laufwippen.
+function preparePainted(scene, targetHeight) {
+  scene.updateMatrixWorld(true);
+  let src = null; scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+  const g = src.geometry.clone().applyMatrix4(src.matrixWorld);
+  g.rotateY(Math.PI);
+  // Das Mesh ist invertiert (negative signierte Fläche, Normalen zeigen nach innen): Wicklung und Normalen umdrehen,
+  // sonst ist die Beleuchtung dunkel und der Inverted-Hull-Umriss überdeckt die Figur.
+  if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; }
+  const na = g.attributes.normal; if (na) { for (let i = 0; i < na.array.length; i++) na.array[i] = -na.array[i]; na.needsUpdate = true; }
+  g.computeBoundingBox();
+  const s = targetHeight / (g.boundingBox.max.y - g.boundingBox.min.y);
+  g.scale(s, s, s);
+  g.translate(0, -g.boundingBox.min.y * s, 0);
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+  g.computeBoundingBox();
+  // outlineDir wie in partGeometry: vom Mittelpunkt der Box nach außen (Box-Koordinaten).
+  const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()), h = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const pos = g.attributes.position, D = new Float32Array(pos.count * 3), cl = (x) => Math.max(-1, Math.min(1, x));
+  for (let i = 0; i < pos.count; i++) {
+    D[i * 3] = cl((pos.getX(i) - c.x) / Math.max(h.x, 1e-4));
+    D[i * 3 + 1] = cl((pos.getY(i) - c.y) / Math.max(h.y, 1e-4));
+    D[i * 3 + 2] = cl((pos.getZ(i) - c.z) / Math.max(h.z, 1e-4));
+  }
+  g.setAttribute('outlineDir', new THREE.BufferAttribute(D, 3));
+  const mat = new THREE.MeshToonMaterial({ name: 'painted', color: 0xffffff, vertexColors: true, gradientMap: gradientMap() });
+  const body = new THREE.Group(); body.name = 'yaw';
+  const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; body.add(mesh);
+  const ol = outlineMaterial();
+  if (ol) { const o = new THREE.Mesh(g, ol); o.name = 'outline'; body.add(o); }
+  const w = new THREE.Group(); w.add(body);
+  return { object: w, size: bb.getSize(new THREE.Vector3()) };
 }
 
 function prepare(scene, faction, decalTex) {

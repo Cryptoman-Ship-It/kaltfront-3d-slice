@@ -54,7 +54,21 @@ requestAnimationFrame(frame);
 try {
   const protos = await loadModels(new URL('../assets/models/', import.meta.url).href, new URL('../assets/decals/resistance-emblem.png', import.meta.url).href);
   world = new World(scene, terrain, protos);
+  // Kämpfer-Modell: ?fighter=painted oder ?fighter=blender (Standard: blender), Taste F oder Knopf zum Umschalten.
+  const params = new URLSearchParams(location.search);
+  const btn = document.getElementById('fighter');
+  const setFighter = (mode) => {
+    const m = world.setFighter(mode);
+    btn.textContent = 'Kämpfer: ' + (m === 'painted' ? 'bemalt' : 'Blender') + ' (F)';
+    const u = new URL(location.href); u.searchParams.set('fighter', m); history.replaceState(null, '', u);
+    slice.fighter = m;
+  };
+  world.setFighter(params.get('fighter') === 'painted' ? 'painted' : 'blender');
   spawnArmies(world);
+  setFighter(world.fighter);
+  btn.style.display = 'block';
+  btn.addEventListener('click', () => { setFighter(world.fighter === 'painted' ? 'blender' : 'painted'); btn.blur(); });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat) setFighter(world.fighter === 'painted' ? 'blender' : 'painted'); });
   selection = new Selection({ dom: renderer.domElement, camera, world, terrain, boxEl: document.getElementById('selbox'), infoEl: document.getElementById('info') });
   document.getElementById('loading').style.display = 'none';
   slice.ready = true;
