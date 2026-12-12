@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaltfront 3D – Vertical Slice (Etappe A)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="hud">
+  <b>KALTFRONT 3D</b> <span class="tag">Vertical Slice · Etappe A</span>
+  <div class="keys">Linksklick: wählen · Ziehen: Rahmen · Rechtsklick: bewegen<br>WASD/Pfeile/Bildrand: Kamera · Mausrad: Zoom · Q/E: drehen</div>
+</div>
+<div id="fps">FPS –</div>
+<div id="info"></div>
+<div id="selbox"></div>
+<div id="loading">Lade Modelle …</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#a596b8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+canvas{display:block}
+#hud,#fps,#info{position:fixed;background:rgba(28,14,34,.82);color:#e9e2f2;border:1px solid rgba(52,242,255,.45);border-radius:6px;padding:6px 10px;font-size:12px;pointer-events:none;user-select:none}
+#hud{top:10px;left:10px}
+#hud b{color:#34f2ff;letter-spacing:.12em}
+#hud .tag{color:#ff8a1e;margin-left:6px}
+#hud .keys{margin-top:4px;opacity:.85;line-height:1.45}
+#fps{top:10px;right:10px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#34f2ff}
+#info{bottom:10px;left:10px;display:none}
+#selbox{position:fixed;display:none;border:1px solid #34f2ff;background:rgba(52,242,255,.12);box-shadow:0 0 8px rgba(52,242,255,.6);pointer-events:none}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#34f2ff;font-size:20px;letter-spacing:.1em;background:rgba(28,14,34,.55);pointer-events:none}
+#loading.err{color:#ff2a46;font-size:14px;padding:20px;white-space:pre-wrap}
